@@ -19,7 +19,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     });
   }
 
-  async validate(accessToken: string, refreshToken: string, profile: Profile) {
+  async validate(profile: Profile) {
     return await this.usersService.findOrCreateGoogle({
       id: profile.id,
       displayName: profile.displayName,
