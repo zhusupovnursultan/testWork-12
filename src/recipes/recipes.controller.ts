@@ -9,6 +9,7 @@ import {
   Delete,
   Req,
   UseGuards,
+  ConflictException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
@@ -50,7 +51,7 @@ export class RecipesController {
     @Body() dto: CreateRecipeDto,
     @Req() req: Request,
   ) {
-    if (!file) throw new Error('Файл изображения обязателен');
+    if (!file) throw new ConflictException('Файл изображения обязателен');
 
     const user = req.user as IUser;
     return this.recipesService.create({

@@ -6,11 +6,13 @@ import {
   UseGuards,
   Get,
   Res,
+  ConflictException,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { UsersService } from '../users/users.service';
 import type { Request, Response } from 'express';
-import { IUser } from 'src/users/schemas/user.schema';
+import { UsersService } from '../users/users.service';
+import { UserDocument } from '../users/schemas/user.schema';
+import { Types } from 'mongoose';
 
 @Controller('auth')
 export class AuthController {
@@ -21,16 +23,15 @@ export class AuthController {
     @Body() body: { username: string; password: string; displayName?: string },
   ) {
     const exists = await this.usersService.findByUsername(body.username);
-    if (exists) throw new Error('Пользователь уже существует');
+    if (exists) throw new ConflictException('Пользователь уже существует');
 
     const user = await this.usersService.createUser(
       body.username,
       body.password,
       body.displayName,
     );
-
     return {
-      id: String(user._id),
+      id: (user._id as Types.ObjectId).toString(),
       username: user.username,
       displayName: user.displayName,
     };
@@ -39,39 +40,40 @@ export class AuthController {
   @UseGuards(AuthGuard('local'))
   @Post('login')
   login(@Req() req: Request) {
-    const user = req.user as IUser;
-    return {
-      id: user._id.toString(),
-      username: user.username,
-      displayName: user.displayName,
-    };
+    return new Promise((resolve, reject) => {
+      const user = req.user as UserDocument | undefined;
+
+      if (!user) return reject(new Error('User not found'));
+
+      req.logIn(user, (err) => {
+        if (err instanceof Error) return reject(err);
+        resolve({
+          id: (user._id as Types.ObjectId).toString(),
+          username: user.username,
+          displayName: user.displayName,
+        });
+      });
+    });
   }
 
   @Get('logout')
   logout(@Req() req: Request, @Res() res: Response) {
-    req.logOut(() => {});
-    res.send({ ok: true });
+    req.logOut((err?: unknown) => {
+      if (err instanceof Error)
+        return res.status(500).send({ ok: false, error: err.message });
+      res.send({ ok: true });
+    });
   }
 
   @Get('me')
   me(@Req() req: Request) {
-    const user = req.user as IUser | undefined;
+    const user = req.user as UserDocument | undefined;
     if (!user) return null;
 
     return {
-      id: user._id.toString(),
+      id: (user._id as Types.ObjectId).toString(),
       username: user.username,
       displayName: user.displayName,
     };
-  }
-
-  @Get('google')
-  @UseGuards(AuthGuard('google'))
-  google() {}
-
-  @Get('google/callback')
-  @UseGuards(AuthGuard('google'))
-  googleCallback(@Req() req: Request, @Res() res: Response) {
-    res.redirect(process.env.FRONTEND_URL || 'http://localhost:5173');
   }
 }

@@ -1,13 +1,16 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from '../users/users.service';
+import { UserDocument } from '../users/schemas/user.schema';
 import * as bcrypt from 'bcrypt';
-import { IUser } from '../users/schemas/user.schema';
 
 @Injectable()
 export class AuthService {
   constructor(private readonly usersService: UsersService) {}
 
-  validateUser = async (username: string, password: string): Promise<IUser> => {
+  validateUser = async (
+    username: string,
+    password: string,
+  ): Promise<UserDocument> => {
     const user = await this.usersService.findByUsername(username);
     if (!user) throw new UnauthorizedException('Неверные учётные данные');
 
@@ -15,12 +18,6 @@ export class AuthService {
     if (!isPasswordValid)
       throw new UnauthorizedException('Неверные учётные данные');
 
-    return {
-      _id: user._id,
-      username: user.username,
-      displayName: user.displayName,
-      passwordHash: user.passwordHash,
-      googleId: user.googleId,
-    } as IUser;
+    return user;
   };
 }
