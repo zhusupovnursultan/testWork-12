@@ -2,18 +2,22 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  Inject,
+  forwardRef,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Comment, CommentDocument } from './schemas/comment.schema';
 import { CreateCommentDto } from './dto/create-comment.dto';
+import { RecipesService } from '../recipes/recipes.service';
 import { UserDocument } from '../users/schemas/user.schema';
-import { exec } from 'node:child_process';
 
 @Injectable()
 export class CommentsService {
   constructor(
     @InjectModel(Comment.name) private commentModel: Model<CommentDocument>,
+    @Inject(forwardRef(() => RecipesService))
+    private recipesService: RecipesService,
   ) {}
 
   async create(
@@ -21,11 +25,15 @@ export class CommentsService {
     user: UserDocument,
     recipeId: Types.ObjectId,
   ) {
+    const recipe = await this.recipesService.findById(recipeId.toString());
+    if (!recipe) throw new NotFoundException('Рецепт не найден');
+
     const comment = new this.commentModel({
       text: dto.text,
       author: user._id,
       recipe: recipeId,
     });
+
     return comment.save();
   }
 

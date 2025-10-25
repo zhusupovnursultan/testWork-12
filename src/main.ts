@@ -6,7 +6,6 @@ import passport from 'passport';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { ValidationPipe } from '@nestjs/common';
-import { AuthService } from './auth/auth.service';
 import { setupPassport } from './auth/passport.setup';
 import { UsersService } from './users/users.service';
 

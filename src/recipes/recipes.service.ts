@@ -2,16 +2,20 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  Inject,
+  forwardRef,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Recipe, RecipeDocument } from './schemas/recipe.schema';
 import { Model, Types } from 'mongoose';
-import { UserDocument } from '../users/schemas/user.schema';
+import { Recipe, RecipeDocument } from './schemas/recipe.schema';
+import { CommentsService } from '../comments/comments.service';
 
 @Injectable()
 export class RecipesService {
   constructor(
     @InjectModel(Recipe.name) private recipeModel: Model<RecipeDocument>,
+    @Inject(forwardRef(() => CommentsService))
+    private commentsService: CommentsService,
   ) {}
 
   findAll = async () =>
@@ -33,40 +37,19 @@ export class RecipesService {
     author: string | Types.ObjectId;
   }) => this.recipeModel.create(data);
 
-  deleteById = async (id: string, userId: string) => {
+  async deleteById(id: string, userId: string) {
     const recipe = await this.recipeModel.findById(id).exec();
     if (!recipe) throw new NotFoundException('Рецепт не найден');
     if (recipe.author.toString() !== userId.toString())
       throw new ForbiddenException('Нет доступа');
     await this.recipeModel.deleteOne({ _id: recipe._id }).exec();
     return { ok: true };
-  };
+  }
 
-  findByAuthor = async (authorId: string) =>
-    this.recipeModel
+  async findByAuthor(authorId: string) {
+    return this.recipeModel
       .find({ author: authorId })
       .populate('author', 'username displayName')
       .exec();
-
-  async remove(recipeId: Types.ObjectId, user: UserDocument) {
-    const recipe = await this.recipeModel
-      .findById(recipeId)
-      .populate<{ author: UserDocument }>('author')
-      .exec();
-
-    if (!recipe) throw new NotFoundException('Рецепт не найден');
-
-    const authorId = recipe.author._id as Types.ObjectId;
-    const userId = user._id as Types.ObjectId;
-
-    if (!authorId.equals(userId)) {
-      throw new ForbiddenException('Вы не можете удалить этот рецепт');
-    }
-
-    await this.recipeModel
-      .deleteOne({ _id: recipe._id as Types.ObjectId })
-      .exec();
-
-    return { message: 'Recipe deleted' };
   }
 }
