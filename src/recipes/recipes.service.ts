@@ -6,6 +6,7 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Recipe, RecipeDocument } from './schemas/recipe.schema';
 import { Model, Types } from 'mongoose';
+import { UserDocument } from '../users/schemas/user.schema';
 
 @Injectable()
 export class RecipesService {
@@ -46,4 +47,26 @@ export class RecipesService {
       .find({ author: authorId })
       .populate('author', 'username displayName')
       .exec();
+
+  async remove(recipeId: Types.ObjectId, user: UserDocument) {
+    const recipe = await this.recipeModel
+      .findById(recipeId)
+      .populate<{ author: UserDocument }>('author')
+      .exec();
+
+    if (!recipe) throw new NotFoundException('Рецепт не найден');
+
+    const authorId = recipe.author._id as Types.ObjectId;
+    const userId = user._id as Types.ObjectId;
+
+    if (!authorId.equals(userId)) {
+      throw new ForbiddenException('Вы не можете удалить этот рецепт');
+    }
+
+    await this.recipeModel
+      .deleteOne({ _id: recipe._id as Types.ObjectId })
+      .exec();
+
+    return { message: 'Recipe deleted' };
+  }
 }
